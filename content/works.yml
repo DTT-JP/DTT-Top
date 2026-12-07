@@ -8,19 +8,6 @@
 # ============================================================
 
 works:
-  - title: Discord-to-OBS-nicoChat
-    icon: fa-solid fa-comments
-    desc: Discordのチャットをニコニコ風にOBS上に流すツールです。配信画面をより楽しく、インタラクティブにカスタマイズできます。
-    tech: [Node.js, Discord.js]
-    background: Node.js と Discord.js で作っています。
-    links:
-      - label: Open
-        url: https://d2obs.dttjp.com/
-        kind: primary
-      - label: GitHub
-        url: https://github.com/DTT-JP/Discord-to-OBS-nicoChat
-        kind: secondary
-        icon: fa-brands fa-github
 
   - title: お小遣い帳
     icon: fa-solid fa-wallet
