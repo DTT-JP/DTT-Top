@@ -73,6 +73,16 @@ works:
         kind: secondary
         icon: fa-brands fa-github
 
+    - title: SHIMEE-Bench
+      icon: fa-solid fa-microchip
+      desc: 日本語IMEの未知語の学習・再想起・記憶保持を評価するためのベンチマーク
+      tech: [python, IME, Benchmark]
+      background: 学習機能を評価するベンチマークが存在しなかったため作成した
+      links:
+        - label: github
+          url: https://github.com/DTT-JP/SHIMEE-Bench
+          kind: primary
+
 # 「準備中」カード。不要なら coming_soon: を丸ごと消してください。
 coming_soon:
   title: More coming soon
