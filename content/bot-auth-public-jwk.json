@@ -1,0 +1,8 @@
+{
+  "crv": "Ed25519",
+  "x": "E3-nVo3azvQZwp6IKRrpTmPH47FPsL2LylPSPXJqL8s",
+  "kty": "OKP",
+  "kid": "dttjp-bot-auth-1",
+  "use": "sig",
+  "alg": "EdDSA"
+}

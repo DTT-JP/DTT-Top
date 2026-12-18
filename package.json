@@ -1,12 +1,12 @@
 {
   "name": "dtt-top",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "DTTJP.com ポートフォリオサイト（content/*.yml から静的HTMLを生成）",
+  "description": "DTTJP.com ポートフォリオサイト（content/*.yml から dist/ に静的HTMLを生成）",
   "type": "module",
   "scripts": {
     "build": "node src/build.mjs",
-    "check": "node src/build.mjs --check"
+    "dev": "node src/dev.mjs"
   },
   "engines": {
     "node": ">=20"

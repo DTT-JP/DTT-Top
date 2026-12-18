@@ -3,14 +3,12 @@
 #  kind: specs … スペック表示（specs: に「項目名: 値」を並べる。項目は自由に増減OK）
 #                 role = 一言の用途 / desc = 用途の説明（どちらも省略可）
 #  kind: simple … 名前 + 一言説明（desc:）
-#  レトロ版・ヴィンテージ版にも自動で反映されます。
 # ============================================================
 
 categories:
   - id: pc
     title: PCs & Laptops
     title_ja: PC・ノートブック
-    icon: fa-solid fa-desktop
     kind: specs
     items:
       - name: メインPC
@@ -44,7 +42,6 @@ categories:
   - id: server
     title: Servers
     title_ja: サーバー
-    icon: fa-solid fa-server
     kind: specs
     items:
       - name: Iroha(自宅鯖)
@@ -84,7 +81,7 @@ categories:
           OS: Ubuntu 24.04 LTS
       - name: oci-amd02(VPS)
         role: 監視、管理用
-        desc: 外部公開せずに監視や管理のために使用すサーバーです。
+        desc: 外部公開せずに監視や管理のために使用するサーバーです。
         specs:
           CPU: Oracle E2.1.Micro 1OCPU
           RAM: 1GB
@@ -94,7 +91,6 @@ categories:
   - id: gadget
     title: Mobile & Gadgets
     title_ja: モバイル・その他
-    icon: fa-solid fa-mobile-screen-button
     kind: simple
     items:
       - name: サブスマホ

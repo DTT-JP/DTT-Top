@@ -1,71 +1,79 @@
 # DTTJP.com ポートフォリオサイト (dtt-top)
 
 高校生 DTT のポートフォリオサイトです。
-制作物・デバイス・SNS などの内容を `content/*.yml`（設定ファイル）に書くだけで、**3つの表示モード × 4ページ = 12枚の HTML** を自動生成します。
+制作物・デバイス・SNS などの内容を `content/*.yml`（設定ファイル）に書くだけで、公開用の HTML 一式を `dist/` に自動生成します。
 
-| モード | 出力先 | 見た目 |
-| --- | --- | --- |
-| 通常版 (Modern) | `/` | ダーク/ライト両対応のモダンなデザイン。スマホでは下部タブバー |
-| レトロ版 | `/s/` | 2000 年前後の個人ホームページ風。table レイアウト + 画像（GIF）+ 最小限の CSS |
-| ヴィンテージ版 (Pre-IE4) | `/ss/` | CSS なし・素の HTML のみ（Netscape 2.0 世代向け） |
+- ページ: **About（自己紹介・使える技術・SNS）／ Works（制作物）／ Devices ／ Partners（相互リンク）** + 404 ページ
+- デザイン: 白黒ベースのモノクロ。ライト / ダークは OS の設定に従い、右上のボタンで切り替えもできます
+- 外部サービスへの依存なし: Font Awesome も Google Fonts も使いません（文字は端末の標準フォント、アイコンは外部リンクの矢印だけ）
+- 配信先: Cloudflare Pages（GitHub に push すると、Cloudflare 側でビルドして公開します）
 
-## 1. 何が変わったか
+## 1. 今回の変更（v3）
 
-- これまでは 15 枚の HTML を手書きしていたため、サービスを 1 つ増やすたびに 3 モード分を直す必要がありました。今は **設定ファイル 1 か所を直すだけ** です。
-- ページ構成を整理しました: **About（自己紹介 + 使える技術 + SNS リンク）／ Works（制作物）／ Devices／ Partners（相互リンク）**。旧 `projects.html` `services.html` `links.html` は、新しいページへ自動で飛ぶ転送ページとして残してあります（古いリンクが 404 にならないため）。
-- 自己紹介文は 3 モード共通です（`content/site.yml` の `profile`）。モードごとに書き分けるのは「そのモードならではの一言」（`modes[].message`）だけです。
-- 制作物ごとに「使用技術」と「背景・仕組み」を持たせました。通常版では技術がチップで並び、背景は折りたたみ表示。レトロ版・ヴィンテージ版では本文にそのまま出ます。
-- デバイスごとに「用途」を持たせました。
-- 通常版: M3 風の寄せ集めをやめ、統一したデザイントークン（色・角丸・影）で作り直しました。スマホでは下部タブバーになります。
-- レトロ版: 「IE の窓」の再現をやめ、**2000 年前後の個人ホームページ**（背景タイル・左メニュー・虹色の罫線・流れる文字・ページ内リンク）の再現にしました。
+| 以前 | 今回 |
+| --- | --- |
+| 通常版 `/`・レトロ版 `/s/`・ヴィンテージ版 `/ss/` の 3 モード | **通常版のみ**。古いブラウザ向けのレトロ版・ヴィンテージ版と、モード切り替えを削除（Cloudflare 経由では古いブラウザで開けないため） |
+| 生成された HTML がリポジトリ直下に 12 枚以上並ぶ | 生成物は **`dist/`**（Git 管理外）。リポジトリ直下はソースだけ |
+| 手元でビルドして、生成物も一緒に push | **ソースだけ push。ビルドは Cloudflare Pages が実行** |
+| `works.html` のように `.html` 付きの URL | `/works` のような `.html` 無しの URL |
+| Font Awesome・Google Fonts を CDN から読み込み | 読み込まない（表示が速く、外部の障害や廃止の影響を受けない） |
+| 旧 URL（`projects.html` など）は HTML の転送ページ | Cloudflare Pages の `_redirects` で転送（正式な 301 リダイレクト） |
+
+> 前のバージョンでは `content/works.yml` の最後（SHIMEE-Bench）の字下げが 2 スペースずれており、ビルドが失敗する状態でした。今回修正しています。
 
 ## 2. ファイル構成
 
 ```
 dtt-top/
-├─ content/                 ← ★普段編集するのはここだけ
-│  ├─ site.yml              サイト名・共通の自己紹介・ナビ・各モードの一言・旧URL転送
-│  ├─ skills.yml            使える技術スタック
-│  ├─ works.yml             制作物（作ったもの全部）
-│  ├─ devices.yml           デバイス一覧（用途つき）
-│  ├─ links.yml             SNS・アカウント一覧
-│  └─ partners.yml          相互リンク（外部サイト）の一覧
-├─ src/                     ← 見た目や仕組みを変えたい時に編集
-│  ├─ build.mjs             生成スクリプト本体
-│  ├─ lib.mjs               共通の小さな関数
-│  ├─ templates/            モードごとの HTML の型 (modern / retro / vintage)
+├─ content/                ← ★普段編集するのはここだけ
+│  ├─ site.yml             サイト名・自己紹介・メニュー・404 の文言・旧 URL の転送
+│  ├─ skills.yml           使える技術スタック
+│  ├─ works.yml            制作物
+│  ├─ devices.yml          デバイス一覧
+│  ├─ links.yml            SNS・アカウント一覧
+│  └─ partners.yml         相互リンク
+├─ public/                 ← そのまま公開されるファイル（dist/ にコピーされる）
+│  └─ favicon.png          アイコン兼アバター画像
+├─ src/                    ← 見た目や仕組みを変えたいときに編集
+│  ├─ build.mjs            ビルド本体（content/ → dist/）
+│  ├─ dev.mjs              手元確認用の簡易サーバー
+│  ├─ lib.mjs              共通の小さな関数
+│  ├─ templates/
+│  │  ├─ layout.mjs        全ページ共通の枠（ヘッダー・フッター）
+│  │  └─ pages.mjs         各ページの中身（About / Works / Devices / Partners / 404）
 │  └─ assets/
-│     ├─ modern/style.css, main.js   通常版の CSS / JS の元
-│     └─ retro/style.css, bg.gif, rainbow.gif   レトロ版の CSS と画像の元
-│  （templates/notfound.mjs は 404 ページの型。下記「404 ページ」参照）
-├─ package.json / package-lock.json  依存パッケージ (js-yaml のみ)
-├─ favicon.png                       アイコン兼アバター画像
-│
-│  ── ここから下は自動生成（直接編集しない）──
-├─ index.html works.html devices.html partners.html
-├─ projects.html services.html links.html   （旧URL → 新ページへの転送）
-├─ 404.html                 （存在しない URL 用。Cloudflare Pages に必須）
-├─ style.css main.js
-├─ s/    …レトロ版（4ページ + 転送 + 404.html + style.css + 画像）
-└─ ss/   …ヴィンテージ版（4ページ + 転送 + 404.html）
+│     ├─ style.css         デザイン（色・余白・レイアウト）
+│     ├─ main.js           テーマ切り替えと ID のコピー
+│     └─ theme.js          初回表示前にテーマを決める（ちらつき防止）
+├─ package.json / package-lock.json   依存パッケージ（js-yaml のみ）
+├─ .node-version           Cloudflare Pages が使う Node.js のバージョン
+└─ dist/                   ★ビルドで自動生成（Git には入れない）
 ```
 
-> 自動生成されるファイルを直接編集しても、次のビルドで上書きされます。必ず `content/` か `src/` を編集してください。
+`dist/` の中身は次のとおりです。`dist/` は `npm run build` のたびに空にして作り直すので、直接編集しないでください。
+
+```
+dist/
+├─ index.html  works.html  devices.html  partners.html   各ページ
+├─ 404.html                存在しない URL 用（Cloudflare Pages に必須）
+├─ _redirects              旧 URL の転送ルール
+├─ style.css  main.js  theme.js  favicon.png
+```
 
 ## 3. 必要な環境とインストール
 
-ビルドは自分のパソコンで行うため、必ず必要です。**このサイトは「手元でビルドして、生成された HTML も一緒に push する」運用です。GitHub 側ではビルドされません**（GitHub Actions は使いません）。
+手元で内容を確認・ビルドするために必要です（公開用のビルドは Cloudflare 側で行われます）。
 
-- Node.js 20 以上（`package.json` の `engines` で指定）
+- Node.js 22 以上を推奨（`package.json` の `engines` は 20 以上。Cloudflare Pages では `.node-version` の 22 を使います）
 - Git
 
 ```bash
-# Node.js のバージョン確認（v20 以上ならOK）
+# Node.js のバージョン確認
 node -v
 
 # リポジトリを取得（初回のみ）
-git clone https://github.com/DTT-JP/dtt-top.git
-cd dtt-top
+git clone https://github.com/DTT-JP/DTT-Top.git
+cd DTT-Top
 
 # 依存パッケージのインストール
 npm install
@@ -82,17 +90,16 @@ Node.js が入っていない場合は、公式サイト <https://nodejs.org/> �
 
 - 字下げは **半角スペース**（タブ不可）。同じ階層は同じ数のスペースに揃えます。
 - `項目名: 値` の **コロンの後ろに半角スペース** が必要です。
-- 値の中に `: `（コロン+スペース）や `#` が入る場合は、全体を `"..."` で囲みます。
+- 値の中に `: `（コロン+スペース）や ` #`（スペース+シャープ）が入る場合は、全体を `"..."` で囲みます。
   例: `desc: "AQUOS wish 3 (通称: Gomios)"`
 - 間違えるとビルドが「何行目付近が悪いか」を表示して止まります。
 
 ### 制作物を 1 つ追加する（`content/works.yml`）
 
-`works:` の下に、同じ形で追記します。
+`works:` の下に、**行頭を 2 スペースそろえて**追記します。
 
 ```yaml
   - title: 新しい作品名
-    icon: fa-solid fa-rocket
     desc: 一言の説明文
     tech: [HTML, CSS, JavaScript]
     background: 作りや背景の説明（任意）
@@ -100,135 +107,198 @@ Node.js が入っていない場合は、公式サイト <https://nodejs.org/> �
       - label: Open
         url: https://example.dttjp.com/
         kind: primary
+      - label: GitHub
+        url: https://github.com/DTT-JP/example
+        kind: secondary
 ```
 
-- `icon` は Font Awesome のクラス名です。<https://fontawesome.com/icons> で Free のアイコンを探し、表示されるクラス名（例: `fa-solid fa-rocket`）を書きます。無料で使えないアイコン（Pro 限定）は表示されません。
+- `kind: primary` は黒の塗りつぶしボタン、`secondary` は薄い背景のボタンです。
 - `tech` と `background` は省略できます。
+- 一覧の最後に出る「More coming soon」カードが不要なら、`coming_soon:` を丸ごと消します。
 
 ### 技術を追加する（`content/skills.yml`）
 
 該当カテゴリの `items:` の `[ ]` の中に、`, ` 区切りで追記します。
 
-### デバイスの用途を変える（`content/devices.yml`）
+### デバイスを追加・変更する（`content/devices.yml`）
 
-各デバイスの `role`（一言）と `desc`（説明）を書き換えます。
+- `kind: specs` のカテゴリ: 各デバイスに `name` / `role`（一言の用途）/ `desc`（説明）/ `specs`（`項目名: 値`）を書きます。項目は自由に増減できます。
+- `kind: simple` のカテゴリ: `name` と `desc` だけの 1 行表示です。
+
+### SNS・アカウントを追加する（`content/links.yml`）
+
+`label` と `handle`（表示する ID）は必須です。`url` を書くと外部リンクに、書かないと「クリックで ID をコピー」になります。
 
 ### 相互リンクを 1 つ追加する（`content/partners.yml`）
-
-`partners:` の下に、同じ形で追記します（初期状態は `partners: []`＝0 件なので、最初の 1 件を書くときは `[]` を消して、次のように書き換えます）。
 
 ```yaml
 partners:
   - name: 相手のサイト名
     url: https://example.com/
     desc: 一言の説明（省略できます）
-    icon: fa-solid fa-globe   # 省略すると fa-solid fa-link
 ```
 
 - `name` と `url` は必須です。`url` は `https://` か `http://` で始めてください（違うとビルドが止まります）。
-- 相互リンク先は外部サイトなので、**全モードで新しいタブで開きます**（通常版は `rel="noopener noreferrer"` 付き）。
+- 相互リンク先は外部サイトなので、新しいタブで開きます。
 - 一覧は書いた順に表示されます。
-- `partners_note` に文章を書くと一覧の下に表示されます（相互リンクの募集案内など。空なら非表示）。
-- `partners_empty` は、登録が 0 件のときに表示する文章です。
-- メニューの名前・ページ見出し・説明文は `content/site.yml` の `nav`（`id: partners`）で変えられます。
+- `partners_note` に文章を書くと一覧の下に表示されます（空なら非表示）。`partners_empty` は 0 件のときの文章です。
 
-### 各ファイルの項目
+### サイト全体の設定（`content/site.yml`）
 
-| ファイル | 主な項目 | 説明 |
-| --- | --- | --- |
-| `site.yml` | `site` | サイト名・ロゴ・説明文・年・最終更新日（レトロ版に表示）・favicon |
-| | `profile` | 名前・肩書き・一言（`intro`）・自己紹介の段落（`about`）。**3 モード共通** |
-| | `sections` | About ページ内の見出し（About / Tech Stack / Links） |
-| | `nav` | ページ一覧（名前・見出し・アイコン） |
-| | `redirects` | 旧ファイル名 → 転送先 |
-| | `modes` | 各モードの出力先と、そのモードならではの一言（`message`） |
-| `skills.yml` | `skills[]` | カテゴリ（`title` `en` `icon`）と `items` |
-| `works.yml` | `works[]` | `title` `icon` `desc` `tech` `background` `links[]` |
-| | `coming_soon` | 「準備中」カード（不要なら削除） |
-| `devices.yml` | `categories[]` | `kind: specs` は用途 + スペック表、`kind: simple` は名前 + 説明 |
-| `partners.yml` | `partners[]` | 相互リンク先（`name` `url` `desc` `icon`） |
-| | `partners_note` / `partners_empty` | 一覧下の案内文 / 0 件のときの文章 |
-| `links.yml` | `links[]` | `url` を省略すると ID のみ表示（通常版ではクリックでコピー） |
-
-`links.yml` の `icon` には Font Awesome のクラス名のほか、`svg:x` / `svg:qiita`（内蔵 SVG）、`text:VR`（文字アイコン）が使えます。
+| 項目 | 説明 |
+| --- | --- |
+| `site` | サイト名・ロゴ（`name` + `tld`）・説明文・コピーライトの年・favicon |
+| `profile` | 名前・肩書き（`subtitle`）・一言（`intro`）・自己紹介の段落（`about`） |
+| `sections` | About ページ内の見出し（About / Tech Stack / Links） |
+| `nav` | メニュー（`id` `path` `label` `title` `lead`）。`path` は `/works` のように `.html` を付けない |
+| `not_found` | 404 ページの文言 |
+| `redirects` | 旧 URL から新しいページへの転送（`_redirects` として出力） |
 
 ## 5. ローカルでの使い方
 
 ```bash
-npm run build   # content/ と src/ から HTML を生成（上書き）
-npm run check   # 書き出さずに「生成物が最新か」だけ確認
+npm run dev     # 確認用サーバーを起動 → ブラウザで http://localhost:8080 を開く（止めるときは Ctrl + C）
+npm run build   # dist/ を作り直す（公開用ファイルの生成）
 ```
 
-ブラウザで確認するには、生成された `index.html` をダブルクリックで開くだけです（サーバー不要）。
-外部のフォントとアイコン（Google Fonts / Font Awesome）はインターネット接続が必要です。
+- `npm run dev` は、ページを開くたびに自動で作り直します。`content/` や `src/` を編集したら、ブラウザを再読み込みするだけで反映されます。
+- `/works.html` が `/works` に転送されるなど、URL の扱いは Cloudflare Pages と同じにしてあります。存在しない URL では 404 ページが出ます。
+- 旧 URL の転送（`_redirects`）は手元では再現されません。公開後に確認してください。
+- `dist/` の `.html` を直接ダブルクリックして開くことは **できません**（ページ内のリンクが `/works` のような形式のため）。`npm run dev` を使ってください。
 
-## 6. GitHub へのアップロード（デプロイ）
+## 6. GitHub へのアップロード
 
-**必ず「ビルドしてから」push します。** 生成された HTML（`index.html`、`s/`、`ss/` など）も commit に含めることで、公開先にそのまま反映されます。
-
-### 6-1. 今回の変更を最初に反映する
-
-zip を展開したフォルダの中身を、自分の `dtt-top` フォルダ（`git clone` したもの）に **上書きコピー** します。旧 `projects.html` `services.html` `links.html` は転送ページとして上書きされるため、HTML 側で削除するファイルはありません。
-
-> 前回の zip（`content/projects.yml` と `content/services.yml` が入っていたもの）を適用済みの場合だけ、この 2 ファイルを削除してください（残っていても動作には影響しませんが、使われません）。
+公開用のファイル（`dist/`）は Git に入れません。**ソースだけを push すれば、Cloudflare Pages がビルドして公開します。**
 
 ```bash
-cd dtt-top
-npm install
-npm run build
-git add -A
-git commit -m "サイトを設定ファイルからの生成方式に変更し、構成とデザインを刷新"
-git push origin main
-```
+# 1. content/ や src/ を編集
 
-### 6-2. 普段の更新手順
+# 2. 手元で確認（任意だが推奨）
+npm run dev       # 見た目の確認
+npm run build     # エラーが出ないことの確認
 
-```bash
-# 1. content/ のファイルを編集（例: content/works.yml）
-# 2. ビルド
-npm run build
-# 3. 生成物の最新確認（任意。"OK" と出ればよい）
-npm run check
-# 4. commit と push
+# 3. commit と push
 git add -A
 git commit -m "サービスを追加"
 git push origin main
 ```
 
-- `git status` で `content/` と一緒に `index.html` や `s/`・`ss/` も変更されていれば正常です。
-- **ビルドを忘れて push すると、サイトは更新されません**（設定ファイルだけが変わった状態になります）。迷ったら `npm run check` を実行し、「古いままです」と出たら `npm run build` をやり直してください。
+- `git status` に `dist/` が出てこなければ正常です（`.gitignore` で除外済み）。
+- push の数分後に Cloudflare Pages のビルドが走り、サイトが更新されます。
 
-## 7. 外部サービス側で必要な設定
+## 7. 外部サービス側（Cloudflare Pages）で必要な設定
 
-- 外部サービスの登録・API キーは **ありません**（GitHub Actions も使いません）。
-- 公開先は Cloudflare Pages を想定しています。設定は「ビルドコマンドなし／ビルド出力ディレクトリ = リポジトリ直下（`/`）」のままで動きます（Cloudflare 側の画面名・項目名は変わることがあるため、**要確認**）。
-- **404 ページ（`404.html`）は必須です。** Cloudflare Pages は、プロジェクト直下に `404.html` が無いと単一ページアプリ（SPA）とみなし、存在しない URL にも `index.html` を返します（公式ドキュメント: https://developers.cloudflare.com/pages/configuration/serving-pages/ ）。このリポジトリでは `npm run build` が `404.html` を自動生成するので、**消さずに一緒に push してください**。
+GitHub のリポジトリを Cloudflare Pages に接続して公開している前提です。画面の表示名は変わることがあるため、迷ったら公式ドキュメント（<https://developers.cloudflare.com/pages/configuration/build-configuration/>）を確認してください。
 
-### 404 ページ
+### 7-1. ビルド設定（今回の変更で必須）
 
-モードごとに 3 枚あります。Cloudflare Pages は「アクセスされた URL に一番近い階層の 404.html」を使います（同ドキュメントに `/blog/404.html` の例あり）。
+以前は「ビルドコマンドなし／出力ディレクトリ = リポジトリ直下」でしたが、今回から次の値に変更します。
 
-| 存在しない URL の例 | 表示される 404 | 見た目 |
-|---|---|---|
-| `/abc`, `/a/b/c.txt` | `/404.html` | 通常版 |
-| `/s/abc`, `/s/a/b` | `/s/404.html` | レトロ版 |
-| `/ss/abc`, `/ss/a/b` | `/ss/404.html` | ヴィンテージ版（CSS なし） |
+| 項目（画面の表示名は **要確認**） | 値 |
+| --- | --- |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Root directory | 変更しない（空のまま） |
 
-- 生成元は `src/templates/notfound.mjs` です（`modern` / `retro` / `vintage` の 3 関数）。文言やデザインを変えるときはここを編集して `npm run build` します。
-- 404 ページは **どんな深さの URL でも同じファイルが表示される** ため、CSS・画像・リンクは `/` から始まる絶対パスで書いています。相対パスにすると、`/a/b/c` のような URL で CSS や画像が読めず崩れます。
-- `404.html` 以外のエラーページ（403 など）は、Cloudflare Pages では用意できません（要確認: 公式ドキュメントに記載があるのは 404 のみ）。
-- デプロイ後、`https://（自分のドメイン）/abc`、`/s/abc`、`/ss/abc` が、どれも **404 のステータス** で、それぞれのモードの 404 ページになることを確認してください。
+設定場所の目安: Cloudflare ダッシュボード → **Workers & Pages** → 対象の Pages プロジェクト → **Settings** → ビルド設定の項目（公式ドキュメントでは、この Settings で build command や build directory を変更できると案内されています。具体的な項目名は **要確認**）。
+
+Node.js のバージョンは、リポジトリ直下の `.node-version`（中身は `22`）で指定しています。Cloudflare Pages は `.node-version` / `.nvmrc` または環境変数 `NODE_VERSION` で指定できます（公式ドキュメントで確認済み）。依存パッケージ（`js-yaml`）は、ビルドの前に Cloudflare 側が `package.json` から自動で入れます。
+
+### 7-2. 404 ページ
+
+`404.html` は **必須** です。Cloudflare Pages は、出力の一番上に `404.html` が無いとシングルページアプリ（SPA）とみなし、存在しない URL にも `index.html` を返してしまいます（公式ドキュメント: <https://developers.cloudflare.com/pages/configuration/serving-pages/>）。`npm run build` が自動で `dist/404.html` を作るので、何もしなくて構いません。文言は `content/site.yml` の `not_found`、見た目は `src/templates/pages.mjs` の `notFound` と `src/assets/style.css` です。
+
+### 7-3. 旧 URL の転送（`_redirects`）
+
+`content/site.yml` の `redirects` から `dist/_redirects` を生成します。現在の内容は次のとおりです。
+
+| 旧 URL | 転送先 |
+| --- | --- |
+| `/projects.html` `/services.html` | `/works` |
+| `/links.html` | `/#links`（About ページの SNS セクション） |
+| `/s` `/s/*` `/ss` `/ss/*` | `/`（削除したレトロ版・ヴィンテージ版の URL） |
+
+- 形式は「元の URL 転送先 ステータスコード」を 1 行ずつ（公式ドキュメント: <https://developers.cloudflare.com/pages/configuration/redirects/>）。
+- 古いリンクが不要なら、`site.yml` の該当行を消すだけです。
+- 公開後に、`/s/`・`/ss/`・`/projects.html` が意図どおり転送されるか、ブラウザで確認してください（**要確認**: 手元では再現できないため）。
+
+### 7-4. 今回の変更を安全に反映する手順（初回のみ）
+
+ビルド設定を変えるだけでは何も起きませんが、`main` に新しい構成を push する瞬間から新しい設定が必要になります。**本番に影響させずに先に動作確認できる**よう、いったん別ブランチで確認する手順を推奨します（Cloudflare Pages は、本番ブランチ以外へ push すると自動でプレビュー用の URL を作ります。公式ドキュメントで確認済み）。
+
+1. **フォルダの中身を入れ替える**
+   - `git clone` 済みの `DTT-Top` フォルダを開き、`.git` フォルダ **以外** をすべて削除します（`node_modules` も消して構いません）。
+   - 受け取った新しい一式（このファイルを含むフォルダの中身。`.gitignore` と `.node-version` も忘れずに）を、同じフォルダにコピーします。
+   - Windows のエクスプローラーでは「隠しファイル」を表示しないと `.git` `.gitignore` `.node-version` が見えません。表示タブの「隠しファイル」にチェックを入れてください。
+2. **別ブランチで push する**
+   ```bash
+   cd DTT-Top
+   npm install
+   npm run build        # エラーが出ないことを確認
+   git switch -c redesign
+   git add -A
+   git commit -m "デザインを刷新し、レガシー対応と生成物のルート配置を廃止"
+   git push -u origin redesign
+   ```
+3. **Cloudflare 側のビルド設定を 7-1 のとおりに変更する**（まだなら）
+4. `redesign` ブランチ用のプレビューがビルドされるのを待つ（**Workers & Pages** → 対象プロジェクト → **Deployments** に Preview が出ます）。プレビュー URL を開き、各ページ・ダーク/ライト・スマホ表示・存在しない URL（404）を確認します。
+   - プレビュー URL の形は `redesign.<プロジェクト名>.pages.dev`（ブランチ名のエイリアス）です。
+   - 7-1 の設定変更前にプレビューが走って失敗した場合は、設定変更後にもう一度 push（`git commit --allow-empty -m "rebuild"` → `git push`）するか、Deployments から再デプロイしてください。
+5. 問題なければ `main` に反映します。
+   ```bash
+   git switch main
+   git merge redesign
+   git push origin main
+   ```
+6. 数分後、本番の URL で確認します。不要になった `redesign` ブランチは削除して構いません。
 
 ## 8. トラブルシュート
 
 | 症状 | 原因と対処 |
 | --- | --- |
 | `[build error] content/xxx.yml を読み込めませんでした` | YAML の字下げやコロンの書き方のミス。表示された行番号付近を確認 |
-| アイコンが四角（空白）になる | Font Awesome の Free に無いアイコン名、またはクラス名の綴りミス |
-| 編集したのにサイトが変わらない | `npm run build` を忘れていないか確認（`npm run check` で判定可能）。ブラウザのキャッシュも疑う |
+| 編集したのにサイトが変わらない | push したか確認。Cloudflare の **Deployments** でビルドが成功しているか確認。ブラウザのキャッシュも疑う |
+| Cloudflare のビルドが失敗する | Deployments のログを確認。`npm run build` が手元で通るか、ビルド設定（7-1）が合っているか確認 |
+| 公開サイトが真っ白、または 404 になる | Build output directory が `dist` になっていない可能性が高い（7-1） |
+| 存在しない URL でもトップページが出る | `dist/404.html` が出力されていない。ビルド設定を確認（7-2） |
 | `npm: command not found` / `node: command not found` | Node.js が未インストール。3 を参照 |
+| `.html` を直接開くとリンクが切れる | 仕様です。`npm run dev` を使ってください（5 を参照） |
 
-## 9. 動作の前提
+## 9. デザインの方針
 
-- 通常版は新しいブラウザ向けです（`backdrop-filter`・CSS 変数などを使用）。古い環境向けには `/s/` と `/ss/` を用意しています。
-- レトロ版の `<marquee>`（流れる文字）や IE 専用の色付きスクロールバーは、現行ブラウザでは非推奨・無視される機能です。見た目だけの演出で、読む妨げにはなりません。
+- 白黒ベース（背景 `#FAFAFA`・文字 `#1A1B1D`。ダークは `#161718` / `#E4E5E6`）。純白・純黒は使いません。
+- 領域は色の差で区切り、囲み線は使いません（キーボード操作時のフォーカス表示だけ例外）。
+- アクセント色はフォーカス表示だけに使います。
+- 角丸は押せるボタンだけ 3px。カードや面は直角です。
+- 飾りのアニメーションはありません（待たせる演出・読み込み画面なし）。
+- 色は `src/assets/style.css` の先頭の変数（`--bg` `--surface` `--text` など）を変えるだけで調整できます。`theme-color`（スマホのブラウザ上部の色）は `--surface` と同じ値を `src/assets/theme.js` と `main.js` にも書いてあります。
+- 動作の前提は新しいブラウザです（CSS 変数・CSS Grid・`dvh` 単位などを使用。古いブラウザ向けの代替表示は用意していません）。
+
+## 10. AI ネイティブ / エージェント対応（自動生成）
+
+`npm run build` を実行すると、`content/*.yml` を元に以下のファイルが `dist/` に自動生成されます（支払い系は「支払いなし・無料公開」の宣言として ACP / AP2 / MPP（`amount: "0"`）/ UCP を出力します。x402 は実際に HTTP 402 を返す有料ルートとウォレットが必要なため含めていません）。
+
+| 出力ファイル | 役割 |
+| --- | --- |
+| `sitemap.xml` / `robots.txt` | 公開ページ一覧（XML）とクローラー案内 |
+| `index.md`, `works.md`, `devices.md`, `partners.md` | 各ページのクリーンな Markdown 版 |
+| `llms.txt` | AI エージェント向けサイト概要 |
+| `site-data.json` | 構造化ポートフォリオデータ（WebMCP も参照） |
+| `openapi.json` | OpenAPI 3.1.0 仕様書（読み取り専用） |
+| `.well-known/api-catalog` | RFC 9727 API Catalog（`application/linkset+json`） |
+| `auth.md` | 公開・読み取り専用サイト向けの認証案内 |
+| `.well-known/oauth-protected-resource` | RFC 9728 OAuth Protected Resource Metadata |
+| `.well-known/oauth-authorization-server` / `openid-configuration` | RFC 8414 / OIDC Discovery メタデータ（`agent_auth` 付き） |
+| `.well-known/agent-card.json` | A2A Agent Card |
+| `.well-known/agent-skills/index.json` + `dttjp-portfolio/SKILL.md` | Agent Skills Discovery v0.2.0（ビルド時に SHA-256 `digest` を自動計算） |
+| `.well-known/mcp/server-card.json` | SEP-1649 MCP Server Card |
+| `.well-known/http-message-signatures-directory` | Web Bot Auth 用 JWKS（`content/bot-auth-public-jwk.json` の公開鍵を読み込み） |
+| `_headers` | Cloudflare Pages 用 `Link` ヘッダーと `Content-Type` 設定 |
+
+- **Markdown コンテンツネゴシエーション**: `functions/_middleware.js` が Cloudflare Pages Functions として動作し、`Accept: text/markdown` のリクエストに `.md` 版を返します。`/` の `Link` ヘッダーも自動で付与します。ローカルの `npm run dev` でも同じ挙動を確認できます。
+- **WebMCP**: `src/assets/webmcp.js` が全ページで読み込まれ、対応環境で `navigator.modelContext.registerTool()` に `get_profile` / `list_works` / `list_devices` / `navigate_page` を登録します。
+- **Web Bot Auth の鍵差し替え**: 同梱の `content/bot-auth-public-jwk.json` は公開鍵のみのサンプルです。実際に自分の Bot / エージェントから署名付きリクエストを送る場合は、手元で生成した Ed25519 鍵ペアの公開 JWK に置き換えてください（秘密鍵はリポジトリに入れないこと）。
+- **DNS-AID（任意・Cloudflare DNS 側で設定）**: 静的ファイルではなく DNS レコードです。有効化する場合は DNSSEC を有効にしたうえで、Cloudflare DNS に以下のような `SVCB` レコードを追加してください。
+  ```dns
+  _a2a._agents.dttjp.com. 3600 IN SVCB 1 dttjp.com. alpn="a2a" port=443 mandatory=alpn,port
+  ```

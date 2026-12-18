@@ -1,18 +1,19 @@
 # ============================================================
-#  サイト全体の設定（名前・ナビ・共通の自己紹介・各モードの一言）
-#  編集したら  npm run build  で HTML を作り直してください。
+#  サイト全体の設定（名前・ナビ・自己紹介・404・旧URLの転送）
+#  編集したら  npm run build  で dist/ を作り直します。
 # ============================================================
 
 site:
-  name: DTTJP            # ロゴの左側
-  tld: .com              # ロゴの右側（色が変わる部分）
-  title: DTT - Portfolio # トップページの <title>
+  name: DTTJP             # ロゴの左側
+  tld: .com               # ロゴの右側（薄い色になる部分）
+  url: https://dttjp.com  # 公開URL（sitemap・OG・エージェント向けメタデータの基準）
+  version: "3.0.0"        # OpenAPI / Agent Card / MCP Server Card のバージョン
+  title: DTT - Portfolio  # トップページの <title>
   description: 高校生 DTT のポートフォリオ。制作物・使える技術・使っているデバイス・SNS をまとめています。
   copyright_year: 2026
-  updated: "2026-10-12"  # 最終更新日（レトロ版に表示）。サイトを更新したら書き換える
-  favicon: favicon.png
+  favicon: /favicon.png   # public/favicon.png を指す（先頭の / を付ける）
 
-# ---------- 自己紹介（3つのモードで共通） ----------
+# ---------- 自己紹介 ----------
 profile:
   name: DTT
   subtitle: High School Student & Otaku
@@ -35,72 +36,48 @@ sections:
     ja: SNS・アカウント
 
 # ---------- ナビゲーション（= ページ一覧） ----------
-#  label     : 通常版のメニュー名
-#  label_ja  : レトロ版・ヴィンテージ版の日本語名
-#  title     : 通常版のページ見出し
-#  heading_ja: レトロ版・ヴィンテージ版のページ見出し
-#  icon      : Font Awesome のクラス名
+#  id    : ページの種類（index / works / devices / partners）。増やす場合は src/templates/pages.mjs に定義が必要
+#  path  : URL。"/" 以外は先頭に / を付け、拡張子は付けない（例: /works）
+#  label : メニューに出る名前
+#  title : ページの見出し
+#  lead  : 見出しの下の説明文（省略可）
 nav:
   - id: index
-    file: index.html
+    path: /
     label: About
-    label_ja: 自己紹介
     title: About
-    heading_ja: 自己紹介
-    icon: fa-solid fa-user
   - id: works
-    file: works.html
+    path: /works
     label: Works
-    label_ja: 制作物
     title: Works
-    heading_ja: 制作物
-    icon: fa-solid fa-cubes
     lead: これまでに作ったものの一覧です。
   - id: devices
-    file: devices.html
+    path: /devices
     label: Devices
-    label_ja: デバイス
     title: My Devices
-    heading_ja: デバイス・スペック一覧
-    icon: fa-solid fa-microchip
     lead: 普段使っている PC、サーバー、ガジェットと、その用途です。
   - id: partners
-    file: partners.html
+    path: /partners
     label: Partners
-    label_ja: 相互リンク
     title: Link Exchange
-    heading_ja: 相互リンク
-    icon: fa-solid fa-handshake
     lead: 相互リンクをしているサイトの一覧です。クリックすると新しいタブで開きます。
 
-# ---------- 旧URLからの転送（古いリンクが 404 にならないように） ----------
-#  「旧ファイル名: 転送先」。全モードに転送ページを作ります。不要になったら消してOK。
-redirects:
-  projects.html: works.html
-  services.html: works.html
-  links.html: index.html#links
+# ---------- 404 ページ ----------
+not_found:
+  title: ページが見つかりません
+  text: お探しのページは存在しないか、移動した可能性があります。
+  button: トップページへ戻る
 
-# ---------- 表示モード ----------
-#  dir が空ならサイト直下、s なら /s/、ss なら /ss/ に出力されます。
-#  message … そのモードならではの一言だけをここに書く（自己紹介は上の profile で共通）
-modes:
-  - id: modern
-    dir: ""
-    label: Modern
-    period: 2014-2026+
-    label_ja: 現代版 (2026)
-    message: ページ下の Display Mode から、昔のホームページ風の表示にも切り替えられます。
-  - id: retro
-    dir: s
-    label: Retro
-    period: 2000年前後
-    label_ja: レトロ版 (2000年前後)
-    message: このページは、2000年前後の個人ホームページを再現したレトロ版です。
-    marquee: ★ DTTJP.com へようこそ！ ★ ご来訪ありがとうございます ★
-  - id: vintage
-    dir: ss
-    label: Vintage
-    period: Pre-IE4
-    label_ja: ヴィンテージ版 (Pre-IE4)
-    message: このページは、CSS を使わない極めて古いブラウザ向けのヴィンテージ版です。
-    welcome: 個人ホームページへようこそ
+# ---------- 旧URLからの転送（dist/_redirects として出力されます） ----------
+#  旧サイトで公開していたURLに来た人を、新しいページへ案内します。
+#  from に「.html 付き」と「.html なし」の両方が必要な場合は、2 行に分けて書きます。
+#  末尾が /* のものは、その配下すべてが対象です。
+#  古いリンクが不要になったら、行ごと消して構いません。
+redirects:
+  - { from: /projects.html, to: /works }
+  - { from: /services.html, to: /works }
+  - { from: /links.html,    to: "/#links" }
+  - { from: /s,             to: / }
+  - { from: /s/*,           to: / }
+  - { from: /ss,            to: / }
+  - { from: /ss/*,          to: / }

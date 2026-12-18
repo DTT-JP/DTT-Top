@@ -1,138 +1,131 @@
 #!/usr/bin/env node
-// content/*.yml と src/templates/* から、3つの表示モードの HTML を生成します。
-//   npm run build   … ファイルを書き出す
-//   npm run check   … 書き出さず、今あるファイルと生成結果が一致しているか確認する
+// content/*.yml と src/ から、公開用のファイル一式を dist/ に生成します。
+//   npm run build … dist/ を作り直す
+// （dist/ は Git に入れません。Cloudflare Pages がデプロイ時にこのコマンドを実行します）
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
-import { GENERATED_NOTE, redirectPage } from './lib.mjs';
-import * as modern from './templates/modern.mjs';
-import * as retro from './templates/retro.mjs';
-import * as vintage from './templates/vintage.mjs';
-import * as notfound from './templates/notfound.mjs';
+import { layout } from './templates/layout.mjs';
+import { pages } from './templates/pages.mjs';
+import { buildAgentFiles } from './agent.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const CHECK_ONLY = process.argv.includes('--check');
-const TEMPLATES = { modern, retro, vintage };
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+export const DIST = join(ROOT, 'dist');
+
+/** 設定ファイルの書き間違いなど、利用者が直せるエラー */
+export class BuildError extends Error {}
+
+const need = (cond, message) => {
+  if (!cond) throw new BuildError(message);
+};
 
 // ---------- 読み込み ----------
 function loadYaml(name) {
-  const path = join(ROOT, 'content', name);
   try {
-    return yaml.load(readFileSync(path, 'utf8')) ?? {};
+    return yaml.load(readFileSync(join(ROOT, 'content', name), 'utf8')) ?? {};
   } catch (err) {
     const where = err.mark ? `（${err.mark.line + 1} 行目付近）` : '';
-    fail(`content/${name} を読み込めませんでした${where}\n  ${err.reason ?? err.message}\n  → 字下げ（スペース）やコロン「:」の後ろのスペースを確認してください。`);
+    throw new BuildError(
+      `content/${name} を読み込めませんでした${where}\n  ${err.reason ?? err.message}\n  → 字下げ（スペース）やコロン「:」の後ろのスペースを確認してください。`,
+    );
   }
 }
 
-function fail(message) {
-  console.error(`\n[build error] ${message}\n`);
-  process.exit(1);
+function loadData() {
+  const data = {
+    ...loadYaml('site.yml'),
+    ...loadYaml('works.yml'),
+    ...loadYaml('skills.yml'),
+    ...loadYaml('devices.yml'),
+    ...loadYaml('links.yml'),
+    ...loadYaml('partners.yml'),
+  };
+  data.partners = data.partners ?? []; // 空の一覧（null）でも動くように
+  data.redirects = data.redirects ?? [];
+  return data;
 }
-
-function need(cond, message) {
-  if (!cond) fail(message);
-}
-
-const site = loadYaml('site.yml');
-const data = {
-  ...site,
-  ...loadYaml('works.yml'),
-  ...loadYaml('skills.yml'),
-  ...loadYaml('devices.yml'),
-  ...loadYaml('links.yml'),
-  ...loadYaml('partners.yml'),
-};
-data.partners = data.partners ?? []; // 空の一覧（null）でも動くように
-
 
 // ---------- 最低限のチェック ----------
-for (const key of ['site', 'profile', 'sections', 'nav', 'modes', 'works', 'skills', 'categories', 'links', 'partners']) {
-  need(data[key] !== undefined, `設定ファイルに「${key}:」がありません。`);
-}
-for (const m of data.modes) {
-  need(TEMPLATES[m.id], `modes の id「${m.id}」に対応するテンプレートがありません（modern / retro / vintage のどれか）。`);
-}
-for (const n of data.nav) {
-  for (const k of ['id', 'file', 'label', 'label_ja', 'title', 'heading_ja', 'icon']) {
-    need(n[k], `nav「${n.id ?? '?'}」に「${k}」がありません。`);
+function validate(data) {
+  for (const key of ['site', 'profile', 'sections', 'nav', 'not_found', 'works', 'skills', 'categories', 'links', 'partners']) {
+    need(data[key] !== undefined, `設定ファイルに「${key}:」がありません。`);
   }
-  need(typeof TEMPLATES.modern.pages[n.id] === 'function', `nav の id「${n.id}」に対応するページ定義がありません。`);
+  for (const n of data.nav) {
+    for (const k of ['id', 'path', 'label', 'title']) need(n[k], `nav「${n.id ?? '?'}」に「${k}」がありません。`);
+    need(typeof pages[n.id] === 'function', `nav の id「${n.id}」に対応するページ定義がありません（src/templates/pages.mjs）。`);
+    need(n.path.startsWith('/'), `nav「${n.id}」の path は「/」から始めてください（現在: ${n.path}）。`);
+  }
+  need(Array.isArray(data.partners), 'content/partners.yml の「partners:」は一覧（- name: ...）で書いてください。');
+  data.partners.forEach((p, i) => {
+    const label = `partners の ${i + 1} 件目${p?.name ? `（${p.name}）` : ''}`;
+    need(p && p.name, `${label} に「name」がありません。`);
+    need(p.url, `${label} に「url」がありません。`);
+    // 外部サイトなので http(s) のみ許可（javascript: などの混入を防ぐ）
+    need(/^https?:\/\//i.test(String(p.url)), `${label} の url は https:// か http:// で始めてください（現在: ${p.url}）。`);
+  });
+  data.redirects.forEach((r, i) => {
+    need(r?.from?.startsWith('/') && r?.to, `redirects の ${i + 1} 件目は「from: /…」と「to: …」が必要です。`);
+  });
 }
-
-// 相互リンクは外部サイトなので、URL は http(s) のみ許可（javascript: などの混入を防ぐ）
-need(Array.isArray(data.partners), 'content/partners.yml の「partners:」は一覧（- name: ...）で書いてください。');
-data.partners.forEach((p, i) => {
-  const label = `partners の ${i + 1} 件目${p?.name ? `（${p.name}）` : ''}`;
-  need(p && p.name, `${label} に「name」がありません。`);
-  need(p.url, `${label} に「url」がありません。`);
-  need(/^https?:\/\//i.test(String(p.url)), `${label} の url は https:// か http:// で始めてください（現在: ${p.url}）。`);
-});
 
 // ---------- 生成 ----------
-const out = new Map(); // 相対パス → 文字列 または Buffer
+/** URL のパスから出力ファイル名を決める（/ → index.html、/works → works.html） */
+const fileOf = (path) => (path === '/' ? 'index.html' : `${path.slice(1)}.html`);
 
-for (const mode of data.modes) {
-  const tpl = TEMPLATES[mode.id];
+/** Cloudflare Pages の _redirects を作る（書式は「元のURL 転送先 ステータス」を1行ずつ） */
+function redirectsFile(redirects) {
+  const lines = ['# このファイルは自動生成されています。content/site.yml の redirects を編集してください。'];
+  for (const { from, to } of redirects) lines.push(`${from} ${to} 301`);
+  return lines.join('\n') + '\n';
+}
+
+export function build() {
+  const data = loadData();
+  validate(data);
+
+  const out = new Map(); // dist 内の相対パス → 文字列
   for (const page of data.nav) {
-    const ctx = { ...data, mode, page };
-    out.set(join(mode.dir, page.file), tpl.layout(ctx, tpl.pages[page.id](ctx)));
+    const ctx = { ...data, page };
+    out.set(fileOf(page.path), layout(ctx, pages[page.id](ctx)));
   }
-}
+  // 404 ページ。トップ階層に 404.html が無いと、Cloudflare Pages は
+  // 存在しない URL にも index.html を返してしまう（SPA 扱い）ため、必ず生成する。
+  const nf = { id: '404', title: '404 Not Found', noindex: true };
+  out.set('404.html', layout({ ...data, page: nf }, pages.notFound(data)));
+  if (data.redirects.length) out.set('_redirects', redirectsFile(data.redirects));
 
-// 旧URLからの転送ページ（全モード）
-for (const mode of data.modes) {
-  for (const [from, to] of Object.entries(data.redirects ?? {})) {
-    out.set(join(mode.dir, from), redirectPage(to));
+  // AI ネイティブ / エージェントディスカバリ用ファイル一式
+  for (const [rel, content] of buildAgentFiles(data, ROOT)) {
+    out.set(rel, content);
   }
-}
 
-// 404 ページ（モードごと）。Cloudflare Pages は「URL に一番近い階層の 404.html」を使う。
-//   /404.html（通常版）, /s/404.html（レトロ版）, /ss/404.html（ヴィンテージ版）
-// トップ階層に 404.html が無いと Pages は「SPA」とみなし、存在しない URL にも
-// index.html を 200 OK で返してしまうため、/404.html は必ず生成する。
-for (const mode of data.modes) {
-  out.set(join(mode.dir, '404.html'), notfound[mode.id]({ ...data, mode }));
-}
-
-// 通常版の CSS / JS、レトロ版の CSS は src/assets からコピー（先頭に注意書きを付ける）
-const banner = (text) => `/* ${text} */\n`;
-const asset = (from) => readFileSync(join(ROOT, 'src/assets', from), 'utf8');
-out.set('style.css', banner(`${GENERATED_NOTE} 元: src/assets/modern/style.css`) + asset('modern/style.css'));
-out.set('main.js', banner(`${GENERATED_NOTE} 元: src/assets/modern/main.js`) + asset('modern/main.js'));
-const retroDir = data.modes.find((m) => m.id === 'retro')?.dir ?? 's';
-out.set(join(retroDir, 'style.css'), banner(`${GENERATED_NOTE} 元: src/assets/retro/style.css`) + asset('retro/style.css'));
-// レトロ版の画像（GIF）はそのままコピー
-for (const img of ['bg.gif', 'rainbow.gif']) {
-  out.set(join(retroDir, img), readFileSync(join(ROOT, 'src/assets/retro', img)));
-}
-
-// ---------- 書き出し / 検査 ----------
-let changed = 0;
-for (const [rel, content] of out) {
-  const dest = join(ROOT, rel);
-  const isText = typeof content === 'string';
-  const current = existsSync(dest) ? readFileSync(dest, isText ? 'utf8' : undefined) : null;
-  if (current !== null && (isText ? current === content : current.equals(content))) continue;
-  changed++;
-  if (CHECK_ONLY) {
-    console.log(`  out of date: ${rel}`);
-  } else {
+  // 作り直し: dist を空にしてから、public/（そのまま公開するもの）と assets を入れる
+  rmSync(DIST, { recursive: true, force: true });
+  mkdirSync(DIST, { recursive: true });
+  if (existsSync(join(ROOT, 'public'))) cpSync(join(ROOT, 'public'), DIST, { recursive: true });
+  for (const f of ['style.css', 'main.js', 'theme.js', 'webmcp.js']) {
+    cpSync(join(ROOT, 'src/assets', f), join(DIST, f));
+  }
+  for (const [rel, content] of out) {
+    const dest = join(DIST, rel);
     mkdirSync(dirname(dest), { recursive: true });
     writeFileSync(dest, content);
-    console.log(`  wrote: ${rel}`);
   }
+
+  return [...out.keys()];
 }
 
-if (CHECK_ONLY) {
-  if (changed) {
-    console.error(`\n${changed} 個のファイルが古いままです。npm run build を実行してください。`);
+// コマンドとして直接実行されたときだけ動く（dev.mjs からは import して使う）
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const files = build();
+    console.log(`Done. dist/ に ${files.length} 個のファイルを生成しました:`);
+    files.forEach((f) => console.log(`  ${f}`));
+  } catch (err) {
+    if (!(err instanceof BuildError)) throw err;
+    console.error(`\n[build error] ${err.message}\n`);
     process.exit(1);
   }
-  console.log(`OK: ${out.size} ファイルは最新です。`);
-} else {
-  console.log(`\nDone. ${out.size} ファイル中 ${changed} ファイルを更新しました。`);
 }
